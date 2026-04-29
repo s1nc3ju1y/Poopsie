@@ -24,6 +24,24 @@ type
   WebSocketMessage = object
     data: string
 
+proc websocketTimeout(profile: WebSocketProfile): int =
+  result = max(1, profile.config.websocketTimeoutMs)
+
+proc waitForWebSocketConnect(fut: Future[WebSocket], timeoutMs: int): WebSocket =
+  if not waitFor(withTimeout(fut, timeoutMs)):
+    raise newException(IOError, "WebSocket connect timed out")
+  result = fut.read()
+
+proc waitForWebSocketSend(fut: Future[void], timeoutMs: int) =
+  if not waitFor(withTimeout(fut, timeoutMs)):
+    raise newException(IOError, "WebSocket send timed out")
+  fut.read()
+
+proc waitForWebSocketReceive(fut: Future[string], timeoutMs: int): string =
+  if not waitFor(withTimeout(fut, timeoutMs)):
+    raise newException(IOError, "WebSocket receive timed out")
+  result = fut.read()
+
 proc buildWebSocketUrl(profile: WebSocketProfile): string =
   ## Build the full WebSocket URL
   var host = profile.config.callbackHost
@@ -58,8 +76,7 @@ proc ensureConnection(profile: var WebSocketProfile): bool =
     # Note: ws library doesn't support custom headers in simple newWebSocket()
     # Would require using Request object for custom headers
     debug "[DEBUG] WebSocket User-Agent: ", profile.config.userAgent, " (not configurable with ws library)"
-    # Use waitFor() to block on async connection
-    profile.ws = waitFor(newWebSocket(profile.url))
+    profile.ws = waitForWebSocketConnect(newWebSocket(profile.url), profile.websocketTimeout())
     profile.connected = true
     debug "[DEBUG] WebSocket connected successfully"
     return true
@@ -131,10 +148,9 @@ proc send*(profile: var WebSocketProfile, data: string, callbackUuid: string = "
       debug "[DEBUG] Payload preview (first 100 chars): ", payload[0..<min(100, payload.len)]
     # Send using blocking waitFor()
     debug "[DEBUG] Sending WebSocket message..."
-    waitFor(profile.ws.send(jsonStr))
+    waitForWebSocketSend(profile.ws.send(jsonStr), profile.websocketTimeout())
     debug "[DEBUG] Waiting for response..."
-    # Receive response using blocking waitFor()
-    let frameData = waitFor(profile.ws.receiveStrPacket())
+    let frameData = waitForWebSocketReceive(profile.ws.receiveStrPacket(), profile.websocketTimeout())
     debug "[DEBUG] WebSocket response received"
     debug "[DEBUG] Frame data length: ", frameData.len, " bytes"
     debug "[DEBUG] Raw frame data: ", frameData

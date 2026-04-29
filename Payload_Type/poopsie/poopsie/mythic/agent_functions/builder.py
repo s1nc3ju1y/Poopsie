@@ -177,6 +177,14 @@ class Poopsie(PayloadType):
             supported_os=["Windows", "Linux"],
         ),
         BuildParameter(
+            name="websocket_timeout_ms",
+            parameter_type=BuildParameterType.String,
+            description="WebSocket connect/send/receive timeout in milliseconds.",
+            default_value="60000",
+            required=True,
+            supported_os=["Windows", "Linux"],
+        ),
+        BuildParameter(
             name="shellcode_encryption",
             parameter_type=BuildParameterType.ChooseOne,
             description="Shellcode encryption option.",
@@ -309,6 +317,7 @@ class Poopsie(PayloadType):
                 c2_params["sleep_obfuscation"] = sleep_obfuscation
             
             c2_params["self_delete"] = str(self.get_parameter("self_delete"))
+            c2_params["websocket_timeout_ms"] = str(self.get_parameter("websocket_timeout_ms"))
             
             if output_type == "Service":
                 service_name = self.get_parameter("service_name")

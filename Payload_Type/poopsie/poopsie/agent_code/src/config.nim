@@ -32,6 +32,7 @@ type
     rawC2Config*: string
     # WebSocket-specific fields
     endpointReplace*: string
+    websocketTimeoutMs*: int
     # SMB-specific field
     pipename*: string
 
@@ -78,6 +79,7 @@ proc getConfig*(): Config =
   
   # WebSocket-specific configuration (empty if not websocket profile)
   result.endpointReplace = static: getEnv(obf("ENDPOINT_REPLACE"), "")
+  result.websocketTimeoutMs = static: parseInt(getEnv(obf("WEBSOCKET_TIMEOUT_MS"), "60000"))
   
   # SMB-specific configuration
   result.pipename = static: getEnv(obf("PIPENAME"), "")
